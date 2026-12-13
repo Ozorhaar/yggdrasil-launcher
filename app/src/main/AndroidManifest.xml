@@ -27,6 +27,8 @@
     <permission
         android:name="com.ozorhaar.yggdrasil.permission.REPORT"
         android:protectionLevel="signature" />
+    <!-- Hold it too, so Bifrost can require it when delivering reports (only the real launcher can receive them). -->
+    <uses-permission android:name="com.ozorhaar.yggdrasil.permission.REPORT" />
 
     <!-- See every app that has a launcher icon (Android 11+ package visibility). -->
     <queries>
