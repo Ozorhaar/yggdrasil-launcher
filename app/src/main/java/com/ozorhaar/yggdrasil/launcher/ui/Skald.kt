@@ -4,7 +4,6 @@ import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -66,7 +65,12 @@ object Skald {
     const val HEIGHT = 1
 
     fun isBuiltin(provider: String) = provider.startsWith("ygg:")
+
+    /** The only player the Skald follows: Spotify. YouTube, podcasts and the rest are ignored. */
+    const val PLAYER = "com.spotify.music"
 }
+
+private fun ours(list: List<MediaController>?) = list.orEmpty().filter { it.packageName == Skald.PLAYER }
 
 private class NowPlaying(
     val title: String?,
@@ -94,7 +98,8 @@ fun SkaldCard() {
             override fun onSessionDestroyed() { choose(runCatching { msm.getActiveSessions(listener) }.getOrDefault(emptyList())) }
         }
 
-        choose = { list ->
+        choose = { all ->
+            val list = ours(all)
             val best = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.firstOrNull()
             if (best?.sessionToken != current?.sessionToken) {
                 current?.unregisterCallback(callback)
@@ -150,7 +155,7 @@ fun SkaldCard() {
             val title = when {
                 !allowed -> "Allow notification access"
                 now.title != null -> now.title!!
-                else -> "The skald is silent"
+                else -> "Spotify is resting"
             }
             androidx.compose.runtime.key(title) {      // a new song rolls again
                 Text(
@@ -159,7 +164,7 @@ fun SkaldCard() {
                     modifier = Modifier.rollIfLong(),
                 )
             }
-            val sub = if (!allowed) "for the launcher, in Settings" else now.artist ?: if (now.title == null) "Tap play to resume" else ""
+            val sub = if (!allowed) "for the launcher, in Settings" else now.artist ?: if (now.title == null) "Tap play to resume Spotify" else ""
             if (sub.isNotEmpty()) androidx.compose.runtime.key(title, sub) {
                 Text(
                     sub, maxLines = 1,
@@ -199,10 +204,14 @@ private fun transport(ctx: Context, c: MediaController?, key: Int) {
         }
         return
     }
-    val am = ctx.getSystemService(AudioManager::class.java)
+    // nothing from Spotify is active: hand the key to Spotify itself, never to whichever app played last
     val now = SystemClock.uptimeMillis()
-    am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, key, 0))
-    am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, key, 0))
+    for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+        val i = android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON)
+            .setPackage(Skald.PLAYER)
+            .putExtra(android.content.Intent.EXTRA_KEY_EVENT, KeyEvent(now, now, action, key, 0))
+        runCatching { ctx.sendBroadcast(i) }
+    }
 }
 
 /** Opens the player's own screen. */
@@ -213,7 +222,7 @@ private fun open(ctx: Context, c: MediaController?) {
             .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
         if (runCatching { pi.send(ctx, 0, null, null, null, null, opts.toBundle()) }.isSuccess) return
     }
-    val pkg = c?.packageName ?: return
+    val pkg = c?.packageName ?: Skald.PLAYER
     ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { runCatching { ctx.startActivity(it) } }
 }
 
@@ -258,5 +267,5 @@ private fun Control(g: Glyph, big: Boolean = false, onClick: () -> Unit) {
 /** Whether any music app is playing right now: the Saga turns to the Skald. */
 internal fun skaldPlaying(ctx: Context): Boolean = runCatching {
     val msm = ctx.getSystemService(MediaSessionManager::class.java)
-    msm.getActiveSessions(ComponentName(ctx, BadgeService::class.java)).any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+    msm.getActiveSessions(ComponentName(ctx, BadgeService::class.java)).let(::ours).any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
 }.getOrDefault(false)
