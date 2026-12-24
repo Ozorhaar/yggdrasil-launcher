@@ -124,7 +124,7 @@ class FjordScene(ctx: Context) {
          * World Tree, so theirs follow the tree instead (the eagle's box is around its talons).
          */
         enum class Place(val ax: Float, val ay: Float, val box: FloatArray, val tree: Boolean = false) {
-            NETWORK(0f, 0f, floatArrayOf(-75f, -125f, 75f, 35f), tree = true),   // the golden eagle, high in the middle of the World Tree (roomy, it's small)
+            NETWORK(0f, 0f, floatArrayOf(-75f, -125f, 75f, 35f), tree = true),   // the golden eagle, high in the World Tree's crown (roomy, it's small)
             PERSONAL(300f, 1466f, floatArrayOf(-34f, -108f, 34f, 8f)),
             FINANCE(150f, 1600f, floatArrayOf(-74f, -96f, 76f, 8f)),
             VIDEO(440f, 1466f, floatArrayOf(-70f, -100f, 96f, 22f)),     // the skald on the ridge, drawn at 1.4: easy to find and tap
@@ -135,10 +135,10 @@ class FjordScene(ctx: Context) {
             GAMES(690f, 2395f, floatArrayOf(-612f, -92f, 500f, 30f)),     // Jörmungandr's coils in the water above the dock
         }
 
-        /** The eagle's perch: the fork of the World Tree's middle limb (fractions of the tree's drawn box). */
-        private const val PERCH_X = 0.5356f; private const val PERCH_Y = 0.4775f
+        /** The eagle's perch: high in the left of the World Tree's crown, where Jason marked it (fractions of the tree's drawn box). */
+        private const val PERCH_X = 0.3564f; private const val PERCH_Y = 0.3318f
 
-        /** Where the eagle's talons grip the fork, on screen. */
+        /** Where the eagle's talons grip the branch, on screen. */
         fun eaglePerch(w: Int, h: Int, xOffset: Float): android.graphics.PointF {
             val s = max(w / 1440f, h / 3120f)
             val oy = (h - 3120 * s) / 2
@@ -1369,7 +1369,7 @@ class FjordScene(ctx: Context) {
     }
 
     /** The places where the folders live, each standing on its spot in the mountain art (see [Place]). */
-    /** The golden eagle at the heart of the World Tree's crown; it lights up and beats its wings while Network has something waiting. */
+    /** The golden eagle high in the World Tree's crown; it lights up and beats its wings while Network has something waiting. */
     private fun drawEagle(c: Canvas, w: Int, h: Int, xOffset: Float, t: Float, light: Float, dark: Float) {
         val s = max(w / 1440f, h / 3120f)
         val e = eaglePerch(w, h, xOffset)
