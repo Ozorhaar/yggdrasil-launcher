@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Handler
@@ -35,13 +37,33 @@ class RingService : Service() {
     private var lock: PowerManager.WakeLock? = null
     private var startedAt = 0L
     private val giveUp = Runnable { unanswered() }
+    private var gentle = false
+    private var hushed = false
     private val louder = object : Runnable {
-        override fun run() {
-            val k = ((SystemClock.elapsedRealtime() - startedAt) / GENTLE_MS.toFloat()).coerceIn(0f, 1f)
-            val v = 0.06f + 0.94f * k * k
-            runCatching { player?.setVolume(v, v) }
-            if (k < 1f) main.postDelayed(this, 250L)
-        }
+        override fun run() { level(); if (gentle && SystemClock.elapsedRealtime() - startedAt < GENTLE_MS) main.postDelayed(this, 250L) }
+    }
+    private fun level() {
+        val k = if (gentle) ((SystemClock.elapsedRealtime() - startedAt) / GENTLE_MS.toFloat()).coerceIn(0f, 1f) else 1f
+        val v = (0.06f + 0.94f * k * k).coerceAtMost(if (hushed) HUSH else 1f)
+        runCatching { player?.setVolume(v, v) }
+        runCatching { fallback?.volume = v }
+    }
+
+    /**
+     * Someone else needs to be heard for a moment, Hafnir listening for "snooze" or a phone call: ring softly, never
+     * silently, and not for longer than [HUSH_MS], so nothing can talk an alarm out of waking anyone.
+     */
+    private val focus by lazy {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            .setWillPauseWhenDucked(true)                          // so we are told, and do the softening ourselves
+            .setOnAudioFocusChangeListener({ hush(it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) }, main)
+            .build()
+    }
+    private val unhush = Runnable { hush(false) }
+    private fun hush(on: Boolean) {
+        main.removeCallbacks(unhush); hushed = on; level()
+        if (on) main.postDelayed(unhush, HUSH_MS)
     }
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -113,7 +135,8 @@ class RingService : Service() {
     override fun onDestroy() { silence(); lock?.let { if (it.isHeld) it.release() }; super.onDestroy() }
 
     private fun silence() {
-        main.removeCallbacks(louder)
+        main.removeCallbacks(louder); main.removeCallbacks(unhush); hushed = false
+        getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focus)
         player?.let { runCatching { it.stop() }; it.release() }; player = null
         fallback?.stop(); fallback = null
         getSystemService(VibratorManager::class.java).defaultVibrator.cancel()
@@ -121,7 +144,8 @@ class RingService : Service() {
 
     private fun sound(r: Ringing, gentle: Boolean) {
         silence()
-        startedAt = SystemClock.elapsedRealtime()
+        startedAt = SystemClock.elapsedRealtime(); this.gentle = gentle
+        getSystemService(AudioManager::class.java).requestAudioFocus(focus)    // music steps aside; refused or not, we ring
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         val key = r.alarms.lastOrNull()?.sound ?: "heimdall"
         try {
@@ -150,6 +174,8 @@ class RingService : Service() {
         const val RING = "ring"; const val STOP = "stop"; const val SNOOZE = "snooze"
         private const val GIVE_UP_MS = 10 * 60_000L
         private const val GENTLE_MS = 45_000L
+        private const val HUSH = 0.08f
+        private const val HUSH_MS = 30_000L
 
         @Volatile var current: Ringing? = null; private set
         /** The wake-up screen, told when what's ringing changes. */

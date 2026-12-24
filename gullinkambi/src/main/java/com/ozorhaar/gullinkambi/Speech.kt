@@ -43,7 +43,7 @@ object Speech {
         val len = span(t)
         val named = s.timers.filter { it.label.isNotEmpty() && Regex("""\b${Regex.escape(it.label.lowercase())}\b""").containsMatchIn(t) }
         val which = named.ifEmpty { s.timers.filter { len != null && it.total == len }.ifEmpty { s.timers } }
-        fun name(x: Timer) = if (x.label.isEmpty()) "${Words.span(x.total)} timer" else "${x.label} timer"
+        fun name(x: Timer) = if (x.label.isEmpty()) "${Words.span(x.total).replace(Regex("(hour|minute|second)s"), "$1")} timer" else "${x.label} timer"
         fun one(verb: String, f: (Timer) -> Answer): Answer = when {
             s.timers.isEmpty() -> Answer("There's no timer running.")
             which.size == 1 -> f(which[0])
