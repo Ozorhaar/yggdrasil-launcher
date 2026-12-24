@@ -63,7 +63,7 @@ internal fun SteadingSection(layout: com.ozorhaar.yggdrasil.launcher.data.Layout
         colors = SliderDefaults.colors(thumbColor = Ygg.Gold, activeTrackColor = Ygg.Gold),
     )
     Spacer(Modifier.height(10.dp))
-    StatusLine("The scene's places: the World Tree, the runestone, the dragon's cave, the skald's fire, the smithy, the cookfire and the knarr each open a folder (the longship's hull opens Car; hold the longhouse for Smart Home). Which folder each opens is set below.")
+    StatusLine("The scene's places: the golden eagle in the World Tree, the runestone, the dragon's cave, the skald's fire, the smithy, the cookfire and the knarr each open a folder (the longship's hull opens Car; hold the longhouse for Smart Home). Which folder each opens is set below.")
     Spacer(Modifier.height(4.dp))
     var askMove by remember { mutableStateOf(false) }
     RuneButton("Move the folders into the scene") { askMove = true }

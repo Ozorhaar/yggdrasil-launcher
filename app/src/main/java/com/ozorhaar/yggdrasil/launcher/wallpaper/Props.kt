@@ -368,6 +368,120 @@ internal class Props {
         const val EMBER = 0xE0703A; const val GOLD = 0xECD08F; const val FROST = 0x8FC4E0; const val BONE = 0xE8DCC4
     }
 
+    /**
+     * Network: the golden eagle that sits in the World Tree's crown, its talons at the anchor, head turned
+     * and wings half open. Something waits: it glows gold, beats its wings and golden motes rise from it.
+     */
+    fun eagle(c: Canvas, stir: Boolean = false) {
+        val lit = max(light, 0.62f + 0.2f * moon)
+        val deep = mix(0x24160a, 0x6b4318, lit); val brown = mix(0x3a240e, 0x9a6524, lit)
+        val gold = mix(0x5a3c14, 0xd9a441, lit); val pale = mix(0x7a5a2a, 0xf4dc9a, lit)
+        val pulse = 0.5f + 0.5f * sin(t * 0.0032f)
+        if (stir) {
+            glow(c, 0f, -100f, 230f, 0.30f + 0.30f * pulse, GOLD)
+            glow(c, 0f, -100f, 120f, 0.25f + 0.25f * pulse, 0xFFF4D6)
+        } else glow(c, 0f, -95f, 165f, 0.10f + 0.12f * dark, GOLD)
+
+        // the tail, hanging behind the perch
+        for (i in intArrayOf(-2, 2, -1, 1, 0)) feather(c, i * 4f, -42f, 90f - i * 9f, 66f, 9f, if (i == 0) brown else deep, deep)
+
+        // the wings: half open at rest, beating while something waits
+        val open = if (stir) 0.62f + 0.38f * sin(t * 0.0042f) else 0.30f
+        for (side in floatArrayOf(-1f, 1f)) {
+            c.save(); c.scale(side, 1f); eagleWing(c, open, deep, brown, gold, pale); c.restore()
+        }
+
+        // the feathered legs and the talons on the bark
+        for (side in floatArrayOf(-1f, 1f)) {
+            fill(brown)
+            path.reset(); path.moveTo(side * 3f, -48f); path.lineTo(side * 24f, -52f); path.quadTo(side * 24f, -26f, side * 15f, -12f)
+            path.lineTo(side * 7f, -12f); path.close(); c.drawPath(path, p)
+            stroke(mix(0x6a5020, 0xf0b93c, lit), 4.2f)
+            for (k in -1..1) {
+                path.reset(); path.moveTo(side * 11f, -12f); path.quadTo(side * 11f + k * 9f, -9f, side * 11f + k * 9f, -1f); c.drawPath(path, p)
+            }
+            stroke(mix(0x050403, 0x1c130a, light), 2.4f)
+            for (k in -1..1) c.drawLine(side * 11f + k * 9f, -1f, side * 11f + k * 8f, 4f, p)
+        }
+
+        // the body, broad at the shoulder, with rows of breast feathers
+        fill(brown)
+        path.reset(); path.moveTo(-14f, -140f); path.cubicTo(-46f, -128f, -38f, -62f, -14f, -38f); path.quadTo(0f, -28f, 14f, -38f)
+        path.cubicTo(38f, -62f, 46f, -128f, 14f, -140f); path.close(); c.drawPath(path, p)
+        stroke(gold, 2.2f)
+        for (r in 0 until 5) {
+            val y = -116f + r * 16f; val n = if (r % 2 == 0) 2 else 1; val step = 13f - r * 1.2f
+            for (k in -n..n) {
+                val x = k * step + (if (r % 2 == 0) 0f else step / 2 * (if (k < 0) 1 else -1))
+                path.reset(); path.moveTo(x - 5f, y); path.quadTo(x, y + 10f, x + 5f, y); c.drawPath(path, p)
+            }
+        }
+
+        // the head in profile, with the golden nape the bird is named for
+        fill(gold)
+        path.reset(); path.moveTo(-19f, -124f); path.cubicTo(-24f, -150f, -20f, -181f, 4f, -182f); path.cubicTo(20f, -182f, 27f, -170f, 25f, -158f)
+        path.cubicTo(22f, -146f, 18f, -138f, 21f, -124f); path.quadTo(10f, -112f, 0f, -118f); path.quadTo(-10f, -110f, -19f, -124f); path.close()
+        c.drawPath(path, p)
+        stroke(pale, 2f)
+        for (q in floatArrayOf(0f, 1f, 2f, 3f)) {
+            path.reset(); path.moveTo(-15f + q * 6f, -168f + q * 3f); path.quadTo(-19f + q * 7f, -150f, -13f + q * 7f, -131f + (q % 2) * 5f); c.drawPath(path, p)
+        }
+        // the hooked beak: a yellow cere, a dark tip
+        fill(mix(0x6a5020, 0xf2c14a, lit))
+        path.reset(); path.moveTo(20f, -174f); path.quadTo(34f, -175f, 39f, -164f); path.lineTo(22f, -157f); path.close(); c.drawPath(path, p)
+        fill(mix(0x0b0906, 0x2c2218, light))
+        path.reset(); path.moveTo(31f, -173f); path.cubicTo(44f, -171f, 47f, -160f, 42f, -148f); path.quadTo(39f, -157f, 28f, -159f); path.close(); c.drawPath(path, p)
+        // the brow and the eye; it burns while something waits
+        if (stir) glow(c, 14f, -167f, 15f, 0.5f + 0.4f * pulse, 0xFFF4D6)
+        fill(if (stir) 0xFFFFF0B8.toInt() else mix(0x9a7420, 0xffd45a, lit)); c.drawCircle(14f, -167f, 4f, p)
+        fill(0xFF0A0604.toInt()); c.drawCircle(15f, -167f, 1.9f, p)
+        stroke(deep, 2.6f); c.drawLine(6f, -173f, 21f, -170f, p)
+
+        if (stir) for (i in 0 until 12) {
+            val life = 3200f; val age = ((t + i * life / 12) % life) / life
+            glint(c, ((i * 0.618034f) % 1f - 0.5f) * 230f + sin(age * 5f + i) * 10f, -40f - age * 190f,
+                3f + 6f * sin(age * PI.toFloat()), sin(age * PI.toFloat()) * 0.95f, if (i % 3 == 0) 0xFFF4D6 else GOLD)
+        }
+    }
+
+    /** One long feather from x, y at an angle (degrees, 0 = right, 90 = down), with its quill. */
+    private fun feather(c: Canvas, x: Float, y: Float, deg: Float, len: Float, w: Float, col: Int, quill: Int) {
+        c.save(); c.translate(x, y); c.rotate(deg)
+        path.reset(); path.moveTo(0f, -w * 0.4f); path.quadTo(len * 0.65f, -w * 0.8f, len, 0f); path.quadTo(len * 0.7f, w * 0.8f, 0f, w * 0.4f); path.close()
+        fill(col); c.drawPath(path, p)
+        stroke(quill, 1.1f); c.drawLine(len * 0.1f, 0f, len * 0.92f, 0f, p)
+        c.restore()
+    }
+
+    /** The eagle's right wing (mirrored for the left): 0 = drooped at its side, 1 = flung wide and high. */
+    private fun eagleWing(c: Canvas, open: Float, deep: Int, brown: Int, gold: Int, pale: Int) {
+        fun lerp(a: Float, b: Float) = a + (b - a) * open
+        val sx = 20f; val sy = -124f
+        val arm = Math.toRadians(lerp(-12f, -48f).toDouble()).toFloat(); val al = lerp(40f, 56f)
+        val wx = sx + kotlin.math.cos(arm) * al; val wy = sy + sin(arm) * al
+        val lead = lerp(58f, -52f); val trail = lerp(96f, 62f)
+        // the flight feathers: secondaries along the arm, then the primaries fanned from the wrist
+        for (i in 0 until 6) {
+            val u = i / 6f
+            feather(c, sx + (wx - sx) * u, sy + (wy - sy) * u + 4f, trail + (1 - u) * 10f, 66f + 8f * u, 11f, if (i % 2 == 0) deep else brown, gold)
+        }
+        for (i in 0 until 8) {
+            val u = i / 7f
+            feather(c, wx, wy + 2f, trail + (lead - trail) * u, 76f + 22f * sin(u * PI.toFloat() * 0.75f), 11f, if (i % 2 == 0) brown else deep, gold)
+        }
+        // the coverts: two shorter golden rows over them
+        for (i in 0 until 6) {
+            val u = i / 5f
+            feather(c, sx + (wx - sx) * u, sy + (wy - sy) * u, trail + (lead - trail) * u * 0.8f, 40f, 11f, gold, brown)
+        }
+        for (i in 0 until 5) {
+            val u = i / 4f
+            feather(c, sx + (wx - sx) * u, sy + (wy - sy) * u - 2f, trail + (lead - trail) * u * 0.8f, 22f, 10f, pale, gold)
+        }
+        // the leading edge
+        stroke(gold, 10f); c.drawLine(sx - 6f, sy + 2f, wx, wy, p)
+    }
+
     /** Mail: Ratatoskr clinging to the World Tree's limb, head up (the caller flips him to run down), tail plumed. */
     fun squirrel(c: Canvas) {
         val lit = max(light, 0.38f + 0.3f * moon)

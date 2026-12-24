@@ -120,11 +120,11 @@ class FjordScene(ctx: Context) {
 
         /**
          * The scene's places, each opening a folder: its anchor in the mountain art's coordinates
-         * (where the prop stands) and its tap box around the anchor. The World Tree stands in the sky,
-         * so its box is in the screen's own art coordinates.
+         * (where the prop stands) and its tap box around the anchor. The eagle and Ratatoskr live in the
+         * World Tree, so theirs follow the tree instead (the eagle's box is around its talons).
          */
-        enum class Place(val ax: Float, val ay: Float, val box: FloatArray, val sky: Boolean = false, val tree: Boolean = false) {
-            NETWORK(0f, 0f, floatArrayOf(40f, 1000f, 330f, 1330f), sky = true),
+        enum class Place(val ax: Float, val ay: Float, val box: FloatArray, val tree: Boolean = false) {
+            NETWORK(0f, 0f, floatArrayOf(-135f, -215f, 135f, 14f), tree = true),   // the golden eagle, high in the middle of the World Tree
             PERSONAL(300f, 1466f, floatArrayOf(-34f, -108f, 34f, 8f)),
             FINANCE(150f, 1600f, floatArrayOf(-74f, -96f, 76f, 8f)),
             VIDEO(440f, 1466f, floatArrayOf(-70f, -100f, 96f, 22f)),     // the skald on the ridge, drawn at 1.4: easy to find and tap
@@ -133,6 +133,18 @@ class FjordScene(ctx: Context) {
             SHOP(1190f, 2120f, floatArrayOf(-106f, -133f, 108f, 12f)),   // the knarr at 0.85: its mast clears the cookfire on the shore
             MAIL(0f, 0f, floatArrayOf(), tree = true),                     // Ratatoskr, on the World Tree's middle limb
             GAMES(690f, 2395f, floatArrayOf(-612f, -92f, 500f, 30f)),     // Jörmungandr's coils in the water above the dock
+        }
+
+        /** The eagle's perch: the fork of the World Tree's middle limb (fractions of the tree's drawn box). */
+        private const val PERCH_X = 0.5356f; private const val PERCH_Y = 0.4775f
+
+        /** Where the eagle's talons grip the fork, on screen. */
+        fun eaglePerch(w: Int, h: Int, xOffset: Float): android.graphics.PointF {
+            val s = max(w / 1440f, h / 3120f)
+            val oy = (h - 3120 * s) / 2
+            val skyPar = (xOffset - 0.5f) * -0.03f * w * 0.4f
+            val th = h * 0.5f; val tw = th * 0.9f
+            return android.graphics.PointF(w * 0.34f + skyPar * 0.7f - tw / 2 + PERCH_X * tw, oy + 3120 * s * 0.62f - th + PERCH_Y * th)
         }
 
         /** Ratatoskr's branch: the long limb reaching right over the fjord, as points along it (fractions of the
@@ -172,6 +184,10 @@ class FjordScene(ctx: Context) {
             val ox = (w - 1440 * s) / 2; val oy = (h - 3120 * s) / 2
             val par = (xOffset - 0.5f) * -0.03f * w
             val landX = ox - 1440 * s * 0.02f + par
+            if (pl == Place.NETWORK) {
+                val e = eaglePerch(w, h, xOffset); val b = pl.box
+                return android.graphics.RectF(e.x + b[0] * s, e.y + b[1] * s, e.x + b[2] * s, e.y + b[3] * s)
+            }
             if (pl.tree) {
                 val s0 = max(w / 1440f, h / 3120f)
                 val a = limbAt(w, h, xOffset, 0f); val b2 = limbAt(w, h, xOffset, 1f)
@@ -180,11 +196,8 @@ class FjordScene(ctx: Context) {
             val b = if (pl == Place.SHOP && beached) floatArrayOf(-80f, -110f, 85f, 12f) else pl.box
             val ax = if (pl == Place.SHOP && beached) 1150f else pl.ax
             val ay = if (pl == Place.SHOP && beached) 1938f else pl.ay
-            return if (pl.sky) android.graphics.RectF(ox + b[0] * s, oy + b[1] * s, ox + b[2] * s, oy + b[3] * s)
-            else {
-                val x = landX + ax * 1.04f * s; val y = oy + ay * s
-                android.graphics.RectF(x + b[0] * s, y + b[1] * s, x + b[2] * s, y + b[3] * s)
-            }
+            val x = landX + ax * 1.04f * s; val y = oy + ay * s
+            return android.graphics.RectF(x + b[0] * s, y + b[1] * s, x + b[2] * s, y + b[3] * s)
         }
 
         /** The longship's parts that answer a tap: Freki at the stern, Geri at the bow, and the hull. */
@@ -566,7 +579,7 @@ class FjordScene(ctx: Context) {
 
         // Yggdrasil itself: on clear nights the World Tree's bare crown rises behind the mountains,
         // a darker shape against the stars, its branches edged green and frost while the lights dance
-        // (while the folders live in the scene it stands faintly at every hour: it opens Network)
+        // (while the folders live in the scene it stands faintly at every hour: Ratatoskr and the eagle live in it)
         val treeA = (((p.dark - 0.6f) / 0.4f).coerceIn(0f, 1f) * (1 - cloud * 2f).coerceIn(0f, 1f))
             .let { if (showPlaces) max(it, 0.22f) else it }
         if (treeA > 0.03f && cfg(Touch.WORLD_TREE)) {
@@ -593,17 +606,6 @@ class FjordScene(ctx: Context) {
             }
             paint.colorFilter = null; paint.alpha = 255
             if (showPlaces) drawRatatoskr(c, w, h, xOffset, t, light, treeA)
-            // something waits in Network: frost glints drift along the crown's branch tips
-            if (showPlaces && Place.NETWORK.name in stirring) {
-                props.t = t
-                for (i in 0 until 16) {
-                    val fx = ((i * 0.618034f) % 1f); val fy = ((i * 0.381966f + 0.13f) % 1f)
-                    val gx = rect.left + rect.width() * (0.12f + 0.76f * fx) + sin(t * 0.0006f + i) * 6 * s
-                    val gy = rect.top + rect.height() * (0.06f + 0.42f * fy)
-                    val a = max(0f, sin(t * 0.0026f + i * 1.9f))
-                    if (a > 0.05f) props.glint(c, gx, gy, (3f + 5f * a) * s, 0.85f * a)
-                }
-            }
         }
 
         // clouds
@@ -624,6 +626,8 @@ class FjordScene(ctx: Context) {
             paint.color = argb(cloud * 0.3f, tint)
             c.drawRect(0f, 0f, w.toFloat(), hz, paint)
         }
+        // the eagle, in front of the clouds so it can always be found
+        if (showPlaces && cfg(Touch.WORLD_TREE)) drawEagle(c, w, h, xOffset, t, light, p.dark)
 
         // Bifröst: on the name-day, the rainbow bridge arcs across the daytime sky (its feet behind the hills)
         if (feast && light > 0.3f) {
@@ -1365,6 +1369,16 @@ class FjordScene(ctx: Context) {
     }
 
     /** The places where the folders live, each standing on its spot in the mountain art (see [Place]). */
+    /** The golden eagle at the heart of the World Tree's crown; it spreads its wings and glows while Network has something waiting. */
+    private fun drawEagle(c: Canvas, w: Int, h: Int, xOffset: Float, t: Float, light: Float, dark: Float) {
+        val s = max(w / 1440f, h / 3120f)
+        val e = eaglePerch(w, h, xOffset)
+        props.light = light; props.dark = dark; props.t = t; props.moon = moonLight
+        c.save(); c.translate(e.x, e.y); c.scale(s, s)
+        props.eagle(c, Place.NETWORK.name in stirring)
+        c.restore()
+    }
+
     /** Ratatoskr on his branch: sitting on top of it, or running up and down it while mail waits. */
     private fun drawRatatoskr(c: Canvas, w: Int, h: Int, xOffset: Float, t: Float, light: Float, treeA: Float) {
         val s = max(w / 1440f, h / 3120f)
@@ -1400,7 +1414,7 @@ class FjordScene(ctx: Context) {
         props.onCall = onCall
         val st = stirring
         for (pl in Place.entries) {
-            if (pl.sky || pl.tree) continue
+            if (pl.tree) continue
             val stir = pl.name in st
             c.save()
             if (pl == Place.SHOP && beached) {
