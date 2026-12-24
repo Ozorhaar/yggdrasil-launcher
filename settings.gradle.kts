@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "yggdrasil-launcher"
-include(":app", ":thingward", ":hreinsa", ":vordr", ":rada")
+include(":app", ":thingward", ":hreinsa", ":vordr", ":rada", ":gullinkambi")

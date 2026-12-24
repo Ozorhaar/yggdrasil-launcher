@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gullinkambi, crowing to the right, in a 100 x 100 box with his feet at y = 99. Rooster.kt draws the same paths. -->
+<resources>
+    <string name="rooster" translatable="false">M88,22 L99,18 L90,28 C90,36 84,40 82,48 C82,66 72,80 56,84 L58,96 L64,96 L64,99 L50,99 L50,84 L46,84 L46,96 L52,96 L52,99 L38,99 L42,83 C30,78 24,66 22,54 C16,62 14,72 16,82 C6,72 2,56 6,42 C8,26 18,14 30,12 C24,18 22,24 22,30 C28,22 36,20 42,24 C36,28 34,34 36,42 C46,46 58,42 64,32 C66,24 68,12 78,10 C84,9 88,14 88,22 Z</string>
+    <string name="comb" translatable="false">M68,14 C64,8 66,3 70,2 C71,5 72,6 74,7 C74,2 77,-2 81,-2 C81,2 82,5 84,6 C86,3 89,2 92,4 C90,8 89,12 87,14 C82,8 74,8 68,14 Z M88,29 C93,32 93,39 89,42 C85,39 84,33 88,29 Z</string>
+</resources>
