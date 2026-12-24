@@ -109,8 +109,14 @@ class FjordScene(ctx: Context) {
         }
         fun wellRect(w: Int, h: Int, xOffset: Float) = landRect(w, h, xOffset, WELL_X, WELL_Y, -40f, -82f, 56f, 20f)
         fun beaconRect(w: Int, h: Int, xOffset: Float) = landRect(w, h, xOffset, BEACON_X, BEACON_Y, -62f, -175f, 62f, 18f)
-        /** Where the moon hangs: below the Saga card, above and left of the longhouse. */
+        /** Where the moon hangs, and the sun by day: below the Saga card, above and left of the longhouse. */
         const val MOON_X = 0.74f; const val MOON_Y = 0.31f
+        /** The sun or moon's tap box in screen pixels: it opens the clock. */
+        fun orbRect(w: Int, h: Int, xOffset: Float): android.graphics.RectF {
+            val r = 105f * max(w / 1440f, h / 3120f)
+            val x = w * MOON_X + (xOffset - 0.5f) * -0.03f * w * 0.4f; val y = h * MOON_Y
+            return android.graphics.RectF(x - r, y - r, x + r, y + r)
+        }
 
         /** The fjord has iced over in a long cold spell: the knarr is drawn up on the shore. */
         @Volatile var beached = false
@@ -558,8 +564,8 @@ class FjordScene(ctx: Context) {
         val solstice = isSolstice(now) && light > 0.3f
         val sunA = if (solstice) light * (1 - cloud) * 0.7f else light * (1 - p.glow) * (1 - cloud) * 0.6f
         if (sunA > 0.02f) {
-            val sx = if (solstice) ox + 1440 * s * 0.62f + skyPar else w * 0.72f + skyPar
-            val sy = if (solstice) oy + 3120 * s * 0.62f - h * 0.035f else h * 0.15f
+            val sx = if (solstice) ox + 1440 * s * 0.62f + skyPar else mx
+            val sy = if (solstice) oy + 3120 * s * 0.62f - h * 0.035f else my
             paint.shader = RadialGradient(sx, sy, w * 0.35f, intArrayOf(argb(sunA, 0xFFFFF4D6.toInt()), argb(sunA * 0.25f, 0xFFFFE9A8.toInt()), 0), floatArrayOf(0f, 0.25f, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(sx, sy, w * 0.35f, paint); paint.shader = null
         }
@@ -625,6 +631,23 @@ class FjordScene(ctx: Context) {
             paint.colorFilter = null
             paint.color = argb(cloud * 0.3f, tint)
             c.drawRect(0f, 0f, w.toFloat(), hz, paint)
+        }
+        // the ring of light round the sun or moon, in front of the clouds too: tap it for the clock
+        if (showPlaces) {
+            val a = 0.85f + 0.15f * sin(t * 0.0009f)                       // it breathes, slowly
+            val col = mix(0xFFFFD166.toInt(), 0xFFDCE8FA.toInt(), nightK)  // Sól's gold, Máni's silver
+            val day = 1f - nightK                                          // a bright sky needs a stronger mark
+            val rr = r * 1.45f
+            paint.color = Color.BLACK                                      // opaque: the paint's own alpha would thin the gradients
+            // behind cloud or at dusk the disc itself is hidden: a pale one shows where it is
+            val hidden = (1f - max(moonA, sunA * 1.4f)).coerceIn(0f, 1f)
+            paint.shader = RadialGradient(mx, my, rr, intArrayOf(argb((0.34f + 0.3f * day) * hidden * a, mix(col, 0xFFFFFFFF.toInt(), 0.45f * day)), argb((0.16f + 0.24f * day) * hidden * a, col), 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+            c.drawCircle(mx, my, rr, paint)
+            // the ring: soft on both sides of a fine bright line
+            paint.shader = RadialGradient(mx, my, rr * 1.5f, intArrayOf(0, 0, argb((0.32f + 0.2f * day) * a, col), 0), floatArrayOf(0f, 0.5f, 0.667f, 1f), Shader.TileMode.CLAMP)
+            c.drawCircle(mx, my, rr * 1.5f, paint); paint.shader = null
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = (3f + 1.5f * day) * s; paint.color = argb((0.6f + 0.3f * day) * a, col)
+            c.drawCircle(mx, my, rr, paint); paint.style = Paint.Style.FILL
         }
         // the eagle, in front of the clouds so it can always be found
         if (showPlaces && cfg(Touch.WORLD_TREE)) drawEagle(c, w, h, xOffset, t, light, p.dark)

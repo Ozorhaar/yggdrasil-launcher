@@ -680,6 +680,12 @@ fun LauncherRoot() {
                                 launchPackage("Claude", "com.anthropic.claude", labels = listOf("claude"))
                                 return@detectTapGestures
                             }
+                            // the sun or moon: the clock
+                            if (com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.orbRect(rootSize[0], rootSize[1], wallX()).contains(p.x, p.y)) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                launchPackage("Gullinkambi", "com.ozorhaar.gullinkambi")
+                                return@detectTapGestures
+                            }
                             if (com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.beaconRect(rootSize[0], rootSize[1], wallX()).contains(p.x, p.y)) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val frigate = byKeyNow.values.firstOrNull { !it.isShortcut && it.label.contains("frigate", ignoreCase = true) }
@@ -897,6 +903,7 @@ fun LauncherRoot() {
                 if (places) out += SceneMark(com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.anvilRect(w, h, x), "Bambu Handy", 0)
                 if (places) out += SceneMark(com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.wellRect(w, h, x), "Claude", badges["com.anthropic.claude"] ?: 0)
                 if (places) out += SceneMark(com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.beaconRect(w, h, x), "Cameras · Frigate", badges[com.ozorhaar.yggdrasil.launcher.services.Badges.CAMERAS] ?: 0)
+                if (places) out += SceneMark(com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.orbRect(w, h, x), "Clock", 0)
                 if (com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.shipHome) {
                     val car = cfgFolder(com.ozorhaar.yggdrasil.launcher.data.SteadingConfig.Entities.F_CAR)
                     out += SceneMark(com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.shipPartRect(w, h, x, com.ozorhaar.yggdrasil.launcher.wallpaper.FjordScene.Companion.ShipPart.HULL), car?.name ?: "Car", count(car), "CAR")
@@ -2030,7 +2037,7 @@ private fun SettingsPanel(layout: LayoutStore, onClose: () -> Unit) {
 
         Section("Gestures")
         RuneText(
-            "Swipe up: all apps\nSwipe down from the top: notifications\nSwipe down anywhere else: search\nTap the dock's rune band: Hafnir\nTap the bridge mark on the band: Bifrost\nThe marks at the band's foot: voicemail, camera (hold it: Ráða, to read a QR code), gallery, Proton Pass (hold the shield: Proton Authenticator)\nTap a wolf head on the longship: Life360 (stern) or My BMW (bow); the hull: Car\nHold the longhouse: Smart Home\nTap the golden eagle in the World Tree, runestone, cave, skald, smithy, cookfire or knarr: their folders\nHold empty space, then Places: see what each spot in the scene opens\nHold a place: its most-used apps (the runestone: the rune of the day)\nDrag an app onto a place and hold it there a moment: into that folder\nTap the marks at the band's left end: launcher settings\nTap the rune at its right end: Hafnir\nHold the bridge mark: lower or raise the bridge\nDouble-tap: lock\nHold empty space: widgets and settings\nHold an app: options\nHold and drag an app: move it\nDrop it on another app: make a folder\nHold it at the edge: turn the page",
+            "Swipe up: all apps\nSwipe down from the top: notifications\nSwipe down anywhere else: search\nTap the dock's rune band: Hafnir\nTap the bridge mark on the band: Bifrost\nThe marks at the band's foot: voicemail, camera (hold it: Ráða, to read a QR code), gallery, Proton Pass (hold the shield: Proton Authenticator)\nTap a wolf head on the longship: Life360 (stern) or My BMW (bow); the hull: Car\nHold the longhouse: Smart Home\nTap the golden eagle in the World Tree, runestone, cave, skald, smithy, cookfire or knarr: their folders\nTap the sun or moon: Gullinkambi, the clock\nHold empty space, then Places: see what each spot in the scene opens\nHold a place: its most-used apps (the runestone: the rune of the day)\nDrag an app onto a place and hold it there a moment: into that folder\nTap the marks at the band's left end: launcher settings\nTap the rune at its right end: Hafnir\nHold the bridge mark: lower or raise the bridge\nDouble-tap: lock\nHold empty space: widgets and settings\nHold an app: options\nHold and drag an app: move it\nDrop it on another app: make a folder\nHold it at the edge: turn the page",
             16.sp, Ygg.Bone,
         )
         Spacer(Modifier.height(30.dp))
