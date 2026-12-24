@@ -34,6 +34,9 @@ jobs:
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$AAPT2" dump permissions gullinkambi/build/outputs/apk/debug/gullinkambi-debug.apk | tee perms.txt
           if grep -q -e INTERNET -e NETWORK perms.txt; then echo "::error::Gullinkambi must not have network permissions"; exit 1; fi
+      - name: What lint found
+        if: always() && github.ref != 'refs/heads/main'
+        run: cat gullinkambi/build/intermediates/lint_intermediate_text_report/debug/*/lint-results-debug.txt gullinkambi/build/reports/lint-results-debug.txt 2>/dev/null || true
       - name: Signing key
         if: github.ref == 'refs/heads/main'
         env:

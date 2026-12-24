@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = "com.ozorhaar.gullinkambi"
-        minSdk = 31
+        minSdk = 33
         targetSdk = 36
         versionCode = ciRun
         versionName = "1.0.$ciRun"
