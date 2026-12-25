@@ -1,0 +1,122 @@
+#!/bin/zsh
+# Bring every Yggdrasil app on the phone up to date, from the Mac, over wireless debugging.
+#
+#   ygg-update IP:PORT        the first time (the address is remembered)
+#   ygg-update PORT           after that
+#   ygg-update PORT Vordr     also install an app that isn't on the phone yet
+#
+# Auto Blocker can stay on. Nothing is installed unless
+#   1. its SHA-256 matches the one published with the release,
+#   2. it's signed with the key this app is meant to have,
+#   3. it's newer than what's on the phone, and
+#   4. the phone isn't on a call.
+# Wireless debugging is switched off again at the end, whatever happens.
+set -euo pipefail
+
+YGG=3bacbf5cc5eb7449280fde62f43536060ef4fa6dc664384f77986844eb2d9900      # the Yggdrasil certificate
+HAFNIR=c7f2dbb41e318f9835f3282ceefe23d73f2e6f63874fb5c8c075e425698a998b   # Hafnir's own
+
+# name | repository | its tags start with | certificate. Bifrost stays last: updating it drops the tunnel for a moment.
+APPS=(
+  "Launcher|Ozorhaar/yggdrasil-launcher|v2.|$YGG"
+  "Gullinkambi|Ozorhaar/yggdrasil-launcher|gullinkambi-v|$YGG"
+  "Thingward|Ozorhaar/yggdrasil-launcher|thingward-v|$YGG"
+  "Vordr|Ozorhaar/yggdrasil-launcher|vordr-v|$YGG"
+  "Hreinsa|Ozorhaar/yggdrasil-launcher|hreinsa-v|$YGG"
+  "Rada|Ozorhaar/yggdrasil-launcher|rada-v|$YGG"
+  "Hafnir|Ozorhaar/hafnir-phone|v|$HAFNIR"
+  "Keys|Ozorhaar/yggdrasil-keys||$YGG"
+  "Bifrost|Ozorhaar/bifrost|v|$YGG"
+)
+
+ADDRESS_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/yggdrasil/phone-ip
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/ygg-update
+SDK=${ANDROID_HOME:-$HOME/android/sdk}
+export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}
+
+die() { print -u2 -- "$*"; exit 1 }
+
+where=${1:?usage: ygg-update IP:PORT (first time) or ygg-update PORT}; shift
+wanted=("$@")
+if [[ $where == *:* ]]; then ip=${where%:*}; port=${where##*:}
+else [[ -r $ADDRESS_FILE ]] || die "I don't know the phone's address yet. Run it once as: ygg-update IP:PORT"; ip=$(<$ADDRESS_FILE); port=$where; fi
+[[ $port == <1-65535> && $ip =~ '^[0-9.]+$' ]] || die "That isn't an address and port: $where"
+PHONE=$ip:$port
+
+newest() { ls -d "$SDK"/build-tools/*/$1 2>/dev/null | sort -V | tail -1 }
+AAPT=$(newest aapt2); APKSIGNER=$(newest apksigner)
+for t in adb gh shasum; do command -v $t >/dev/null || die "$t isn't installed"; done
+[[ -n $AAPT && -n $APKSIGNER ]] || die "No Android build tools in $SDK"
+
+phone() { adb -s $PHONE shell "$@" </dev/null | tr -d '\r' }
+
+# ------------------------------------------------------------------ connect
+(adb connect $PHONE >/dev/null 2>&1 &)
+for i in {1..10}; do [[ $(adb -s $PHONE get-state 2>/dev/null || true) == device ]] && break; sleep 1; done
+[[ $(adb -s $PHONE get-state 2>/dev/null || true) == device ]] || die "The phone isn't answering at $PHONE. Check the port, or pair it again with: adb pair"
+mkdir -p ${ADDRESS_FILE:h} $CACHE; print -r -- $ip > $ADDRESS_FILE
+debugging_off=1
+finish() { (( debugging_off )) && { phone settings put global adb_wifi_enabled 0 >/dev/null 2>&1 || true; print "Wireless debugging is off." } || true }
+trap finish EXIT
+trap 'exit 130' INT TERM
+
+on_call() { local s; s=$(phone dumpsys telephony.registry) || return 0; [[ $s == *mCallState=[12]* || $s != *mCallState=0* ]] }
+# prints the version code on the phone, or nothing when the app isn't there
+installed() { (( ${on_phone[(Ie)$1]} )) || return 0; phone dumpsys package $1 | awk -F'versionCode=' 'NF > 1 && !n++ { split($2, v, " "); print v[1] }' }
+
+on_phone=(${(f)"$(phone pm list packages | sed 's/^package://')"})
+(( $#on_phone )) || die "The phone didn't list its apps"
+
+# ------------------------------------------------------------------ one app
+typeset -a updated failed covered
+one() {
+  local name=$1 repo=$2 prefix=$3 want=$4 tag dir apk pkg code have got
+  tag=$(gh api "repos/$repo/releases?per_page=100" --jq "[.[]|select((.draft or .prerelease|not) and (.tag_name|startswith(\"$prefix\")))][0].tag_name // empty") || { print "  couldn't reach $repo"; return 1 }
+  [[ -n $tag ]] || { print "  no release found"; return 1 }
+  dir=$CACHE/$name/${tag//\//_}
+  if [[ ! -d $dir ]]; then
+    rm -rf $CACHE/$name; mkdir -p $CACHE/$name/partial
+    gh release download $tag -R $repo -p '*.apk' -p '*.apk.sha256' -D $CACHE/$name/partial </dev/null || { print "  the download failed"; return 1 }
+    mv $CACHE/$name/partial $dir
+  fi
+  local apks=($dir/*.apk(N))
+  (( $#apks == 1 )) || { rm -rf $dir; print "  expected one app in the release, found $#apks"; return 1 }
+  apk=$apks[1]
+  [[ -r $apk.sha256 ]] || { rm -rf $dir; print "  no checksum was published, so it won't be installed"; return 1 }
+  [[ $(shasum -a 256 $apk | cut -d' ' -f1) == $(cut -d' ' -f1 $apk.sha256) ]] || { rm -rf $dir; print "  the checksum doesn't match. NOT installed"; return 1 }
+  got=$("$APKSIGNER" verify --print-certs $apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p') || got=
+  [[ $got == $want ]] || { rm -rf $dir; print "  signed with the wrong key (${got:-none}). NOT installed"; return 1 }
+  read -r pkg code <<< "$("$AAPT" dump badging $apk 2>/dev/null | sed -n "s/^package: name='\([^']*\)' versionCode='\([0-9]*\)'.*/\1 \2/p")"
+  [[ -n $pkg && -n $code ]] || { print "  couldn't read the app"; return 1 }
+  covered+=($pkg)
+  have=$(installed $pkg) || { print "  lost the phone"; return 1 }
+  if [[ -z $have ]] && (( ! ${wanted[(Ie)$name]} )); then print "  not on the phone (add its name to install it)"; return 0; fi
+  if [[ -n $have ]] && (( code <= have )); then print "  up to date ($tag)"; return 0; fi
+  if on_call; then print "  the phone is on a call. NOT installed; run this again afterwards"; return 1; fi
+  if [[ $name == Bifrost ]]; then
+    # the tunnel drops while it updates and may take adb with it, so the phone finishes the job, and the switching off, by itself
+    adb -s $PHONE push $apk /data/local/tmp/ygg-bifrost.apk </dev/null >/dev/null || { print "  couldn't copy it to the phone"; return 1 }
+    phone "nohup sh -c 'sleep 2; pm install -r /data/local/tmp/ygg-bifrost.apk; rm -f /data/local/tmp/ygg-bifrost.apk; settings put global adb_wifi_enabled 0' >/dev/null 2>&1 &" || true
+    debugging_off=0; updated+=("$name $tag")
+    print "  the phone is installing $tag by itself. The VPN drops for a few seconds, then wireless debugging goes off"
+    return 0
+  fi
+  if got=$(adb -s $PHONE install -r $apk </dev/null 2>&1) && [[ $got == *Success* ]]; then updated+=("$name $tag"); print "  installed $tag"
+  else print -r -- "  Android refused it: ${got##*$'\n'}"; return 1; fi
+}
+
+for w in $wanted; do (( ${APPS[(I)$w\|*]} )) || die "I don't know an app called $w"; done
+for a in $APPS; do
+  f=("${(@s:|:)a}")
+  print "$f[1]"
+  one "$f[@]" || failed+=($f[1])
+done
+
+# ------------------------------------------------------------------ the tally
+print
+for p in ${(M)on_phone:#(*ozorhaar*|*yggdrasil*)}; do
+  (( $#failed || ${covered[(Ie)$p]} )) || print "Not covered by this script: $p"
+done
+(( $#updated )) && print "Updated: ${(j:, :)updated}" || print "Nothing needed updating."
+(( ${updated[(I)Hafnir*]} )) && print "Open Hafnir once: Android pauses his microphone after an update."
+if (( $#failed )); then print "Needs a look: ${(j:, :)failed}"; exit 1; fi
