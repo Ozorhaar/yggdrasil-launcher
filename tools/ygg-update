@@ -8,7 +8,7 @@
 # Auto Blocker can stay on. Nothing is installed unless
 #   1. its SHA-256 matches the one published with the release,
 #   2. it's signed with the key this app is meant to have,
-#   3. it's newer than what's on the phone, and
+#   3. it's newer than what's on the phone (or a different build of the same version), and
 #   4. the phone isn't on a call.
 # Wireless debugging is switched off again at the end, whatever happens.
 set -euo pipefail
@@ -25,7 +25,9 @@ APPS=(
   "Hreinsa|Ozorhaar/yggdrasil-launcher|hreinsa-v|$YGG"
   "Rada|Ozorhaar/yggdrasil-launcher|rada-v|$YGG"
   "Hafnir|Ozorhaar/hafnir-phone|v|$HAFNIR"
-  "Keys|Ozorhaar/yggdrasil-keys||$YGG"
+  "Keys|Ozorhaar/yggdrasil-keys|keys-v|$YGG"
+  "Huginn|Ozorhaar/yggdrasil-phone|phone-v|$YGG"
+  "Mimir|Ozorhaar/yggdrasil-contacts|mimir-v|$YGG"
   "Bifrost|Ozorhaar/bifrost|v|$YGG"
 )
 
@@ -91,7 +93,13 @@ one() {
   covered+=($pkg)
   have=$(installed $pkg) || { print "  lost the phone"; return 1 }
   if [[ -z $have ]] && (( ! ${wanted[(Ie)$name]} )); then print "  not on the phone (add its name to install it)"; return 0; fi
-  if [[ -n $have ]] && (( code <= have )); then print "  up to date ($tag)"; return 0; fi
+  if [[ -n $have ]] && (( code < have )); then print "  the phone's is newer than $tag"; return 0; fi
+  # the same number can still be a different build (the Fossify forks may keep theirs), so compare the files themselves
+  if [[ -n $have ]] && (( code == have )); then
+    got=$(phone "sha256sum \$(pm path --user 0 $pkg | head -1 | cut -d: -f2)" | cut -d' ' -f1) || got=
+    [[ $got =~ '^[0-9a-f]{64}$' ]] || { print "  couldn't compare it with $tag"; return 1 }
+    [[ $got != $(cut -d' ' -f1 $apk.sha256) ]] || { print "  up to date ($tag)"; return 0 }
+  fi
   if on_call; then print "  the phone is on a call. NOT installed; run this again afterwards"; return 1; fi
   if [[ $name == Bifrost ]]; then
     # the tunnel drops while it updates and may take adb with it, so the phone finishes the job, and the switching off, by itself
